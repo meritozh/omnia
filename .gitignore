@@ -1,0 +1,6 @@
+.nsh/
+target/
+ext/*/target/
+apple/build/
+.DS_Store
+*.secret

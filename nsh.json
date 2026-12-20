@@ -1,0 +1,39 @@
+{
+  "name": "Omnia",
+  "id": "dev.omnia.app",
+  "version": "0.1.0",
+  "build": 1,
+  "nsh": ">=0.10, <0.11",
+  "appearance": "system",
+  "theme": "src/ui/theme.json",
+  "macos": {
+    "activationPolicy": "accessory",
+    "infoPlist": {
+      "LSApplicationCategoryType": "public.app-category.productivity",
+      "NSHumanReadableCopyright": "Copyright © 2026 Omnia",
+      "NSMicrophoneUsageDescription": "Omnia uses the microphone to capture speech when you hold Right Option for voice dictation.",
+      "NSAccessibilityUsageDescription": "Omnia uses Accessibility to detect the Right Option shortcut and replace Pinyin or insert dictated text at the cursor."
+    }
+  },
+  "application": {
+    "quitMode": "explicit"
+  },
+  "updater": {
+    "github": "meritozh/omnia"
+  },
+  "window": {
+    "title": "Omnia",
+    "defaultSize": {
+      "width": 400,
+      "height": 640
+    },
+    "resizable": false,
+    "maximizable": false,
+    "closeOnPress": false
+  },
+  "dependencies": {
+    "omnia-native": {
+      "path": "ext/omnia-native"
+    }
+  }
+}

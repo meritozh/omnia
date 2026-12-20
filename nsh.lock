@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "omnia-native",
+      "version": "0.1.0",
+      "path": "ext/omnia-native",
+      "module": "omnia-native"
+    }
+  ]
+}
