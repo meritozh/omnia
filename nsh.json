@@ -27,9 +27,18 @@
       "width": 400,
       "height": 640
     },
+    "frame": "none",
+    "transparent": true,
+    "shadow": true,
     "resizable": false,
+    "movable": false,
+    "minimizable": false,
     "maximizable": false,
-    "closeOnPress": false
+    "closable": false,
+    "closeOnPress": false,
+    "level": "floating",
+    "taskbar": false,
+    "workspaces": "all"
   },
   "dependencies": {
     "omnia-native": {

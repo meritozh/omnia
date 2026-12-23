@@ -1,5 +1,14 @@
-import { signal } from "nsh";
-import { promptForUpdate, shellInfo } from "nsh/updater";
+import { openUrl, signal } from "nsh";
+import { Application } from "nsh/desktop";
+import {
+  checkForUpdate,
+  downloadUpdate,
+  installAndRestart,
+  installOnQuit,
+  promptForUpdate,
+  shellInfo,
+  type AppUpdate,
+} from "nsh/updater";
 import {
   Magpie,
   Omnia,
@@ -19,7 +28,13 @@ export const snapshot = signal<RuntimeSnapshot>(Omnia.status());
 export const magpie = signal<MagpieStatus>(Magpie.cachedStatus());
 export const perms = signal<PermissionStatus>(Permissions.status());
 export const refreshingMagpie = signal(false);
+export const launchAtLogin = signal(false);
+
 export const checkingUpdate = signal(false);
+export const availableUpdate = signal<AppUpdate | null>(null);
+export const downloadingUpdate = signal(false);
+export const updateDownloadPct = signal(0);
+export const updateInstallQueued = signal(false);
 export const notice = signal("");
 
 export const sandboxInput = signal("zhe ban poster zai Figma li tiao hao le, PDF fa ni WeChat le.");
@@ -30,13 +45,14 @@ export const sandboxError = signal("");
 let initialized = false;
 let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
+let updateAbort: AbortController | null = null;
 
 export function showNotice(msg: string) {
   notice.set(msg);
   if (noticeTimer) clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => {
     notice.set("");
-  }, 1800);
+  }, 2400);
 }
 
 export function initStore() {
@@ -49,9 +65,21 @@ export function initStore() {
     perms.set(Permissions.status());
     refreshMagpie();
     schedulePoll();
+    void Application.launchAtLogin()
+      .then((enabled) => launchAtLogin.set(enabled))
+      .catch(() => {});
     // Quiet background check on packaged desktop builds; no-op in dev/test runs.
     void checkForUpdates(true);
   }, 0);
+}
+
+export async function toggleLaunchAtLogin(enabled: boolean): Promise<void> {
+  try {
+    await Application.setLaunchAtLogin(enabled);
+    launchAtLogin.set(await Application.launchAtLogin());
+  } catch (err) {
+    showNotice(`设置登录自启失败: ${String(err)}`);
+  }
 }
 
 export function appVersionLabel(): string {
@@ -66,15 +94,102 @@ export function appVersionLabel(): string {
   return "v0.1.0";
 }
 
-export async function checkForUpdates(quiet = false): Promise<void> {
-  if (!quiet && checkingUpdate()) return;
-  if (!quiet) checkingUpdate.set(true);
+export async function checkForUpdates(quiet = false): Promise<AppUpdate | null> {
+  if (checkingUpdate()) return availableUpdate();
+  checkingUpdate.set(true);
+  try {
+    const found = await checkForUpdate({ locale: "zh-CN" });
+    availableUpdate.set(found);
+    if (!found) {
+      updateInstallQueued.set(false);
+      if (!quiet) showNotice("Omnia 已是最新版本");
+    } else if (!quiet) {
+      showNotice(`发现新版本 v${found.version}`);
+    }
+    return found;
+  } catch (err) {
+    if (!quiet) {
+      showNotice(`检查更新失败: ${String(err)}`);
+    }
+    return null;
+  } finally {
+    checkingUpdate.set(false);
+  }
+}
+
+export async function promptAppUpdate(quiet = false): Promise<void> {
   try {
     await promptForUpdate({ quiet, locale: "zh-CN" });
-  } catch {
-    if (!quiet) showNotice("检查更新失败，请稍后重试");
+  } catch (err) {
+    if (!quiet) {
+      showNotice(`检查更新失败: ${String(err)}`);
+    }
+  }
+}
+
+export async function downloadAndInstallUpdate(onQuitOnly = false): Promise<void> {
+  if (downloadingUpdate()) return;
+  const upd = availableUpdate();
+  if (!upd) return;
+  if (!upd.canInstall) {
+    await openUpdateDownloadUrl();
+    return;
+  }
+  if (!onQuitOnly && updateInstallQueued()) {
+    try {
+      await installAndRestart();
+    } catch (err) {
+      updateInstallQueued.set(false);
+      showNotice(`安装更新失败: ${String(err)}`);
+    }
+    return;
+  }
+
+  const controller = new AbortController();
+  updateAbort = controller;
+  downloadingUpdate.set(true);
+  updateDownloadPct.set(0);
+  try {
+    await downloadUpdate(
+      ({ received, total }) => {
+        if (total && total > 0) {
+          updateDownloadPct.set(Math.min(100, Math.round((received * 100) / total)));
+        }
+      },
+      { signal: controller.signal },
+    );
+    updateDownloadPct.set(100);
+    if (onQuitOnly) {
+      await installOnQuit();
+      updateInstallQueued.set(true);
+      showNotice("更新已下载，将在退出 Omnia 时自动安装");
+    } else {
+      await installAndRestart();
+    }
+  } catch (err) {
+    const isAbort =
+      (err instanceof Error && err.name === "AbortError") ||
+      String(err).includes("ABORT_ERR");
+    if (!isAbort) {
+      showNotice(`下载更新失败: ${String(err)}`);
+    }
   } finally {
-    if (!quiet) checkingUpdate.set(false);
+    if (updateAbort === controller) updateAbort = null;
+    downloadingUpdate.set(false);
+  }
+}
+
+export function cancelUpdateDownload() {
+  updateAbort?.abort();
+}
+
+export async function openUpdateDownloadUrl(): Promise<void> {
+  const upd = availableUpdate();
+  if (!upd?.url) return;
+  try {
+    await openUrl(upd.url);
+  } catch (err) {
+    showNotice(`打开下载链接失败: ${String(err)}`);
   }
 }
 

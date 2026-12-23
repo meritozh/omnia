@@ -14,19 +14,33 @@ import { HudOverlay } from "./src/components/HudOverlay";
 import { MainView } from "./src/components/MainView";
 import { SettingsView } from "./src/components/SettingsView";
 import {
-  checkForUpdates,
+  availableUpdate,
   config,
   initStore,
+  launchAtLogin,
   openMagpieApp,
+  promptAppUpdate,
   refreshMagpie,
   refreshPermissions,
   screen,
   snapshot,
+  toggleLaunchAtLogin,
   updateConfig,
 } from "./src/store/omniaStore";
 
 const PANEL_SIZE: Size = { width: 400, height: 640 };
 const HUD_SIZE: Size = { width: 360, height: 76 };
+
+function anchorTopRight(size: Size): Point {
+  const all = displays();
+  const display = all.find((d) => d.primary) ?? all[0];
+  if (!display) return { x: 12, y: 32 };
+  const vis = display.visibleBounds;
+  return {
+    x: Math.max(vis.origin.x + 8, Math.round(vis.origin.x + vis.size.width - size.width - 12)),
+    y: Math.round(vis.origin.y + 6),
+  };
+}
 
 function anchorBelowIcon(iconBounds: Bounds, size: Size): Point {
   const all = displays();
@@ -66,34 +80,53 @@ function bottomCenterHudPosition(): Point {
 function AppShell() {
   initStore();
   const win = currentWindow();
+  let lastTrayBounds: Bounds | null = null;
   let lastHideAt = 0;
 
-  win.on("closePress", () => {
+  win.setBounds({ origin: anchorTopRight(PANEL_SIZE), size: PANEL_SIZE });
+
+  const hidePanel = () => {
     lastHideAt = Date.now();
     win.hide();
+  };
+
+  const showPanelAt = (bounds: Bounds | null) => {
+    if (bounds) lastTrayBounds = bounds;
+    refreshPermissions();
+    const target = lastTrayBounds
+      ? anchorBelowIcon(lastTrayBounds, PANEL_SIZE)
+      : anchorTopRight(PANEL_SIZE);
+    win.setBounds({ origin: target, size: PANEL_SIZE });
+    win.show();
+    win.focus();
+  };
+
+  // True macOS menu-bar popover behavior: hide on close press or clicking outside.
+  win.on("closePress", hidePanel);
+  win.on("focusChange", ({ focused }) => {
+    if (!focused) hidePanel();
   });
+  Application.on("reopen", () => showPanelAt(lastTrayBounds));
 
   const toggleFromTray = (bounds: Bounds | null) => {
+    if (bounds) lastTrayBounds = bounds;
     const st = win.state();
     const visible = Boolean(st?.visible);
     if (visible) {
-      lastHideAt = Date.now();
-      win.hide();
+      hidePanel();
       return;
     }
     if (Date.now() - lastHideAt < 250) return;
-    refreshPermissions();
-    if (bounds) {
-      win.setBounds({ origin: anchorBelowIcon(bounds, PANEL_SIZE) });
-    }
-    win.show();
-    win.focus();
+    showPanelAt(bounds);
   };
 
   effect(() => {
     colorScheme();
     const cfg = config();
     const st = snapshot();
+    const visible = Boolean(win.state()?.visible);
+    const pendingUpdate = availableUpdate();
+    const autoLaunch = launchAtLogin();
 
     const titleRuns =
       st.phase === "recording"
@@ -118,7 +151,7 @@ function AppShell() {
       onClick: ({ bounds }) => toggleFromTray(bounds),
       menu: [
         {
-          label: win.state()?.visible ? "隐藏 Omnia" : "显示 Omnia",
+          label: visible ? "隐藏 Omnia" : "显示 Omnia",
           onSelect: () => toggleFromTray(null),
         },
         {
@@ -134,9 +167,17 @@ function AppShell() {
           label: "打开 Magpie",
           onSelect: () => openMagpieApp(),
         },
+        { type: "separator" },
         {
-          label: "检查更新…",
-          onSelect: () => void checkForUpdates(false),
+          label: pendingUpdate
+            ? `发现更新 v${pendingUpdate.version}…`
+            : "检查更新…",
+          onSelect: () => void promptAppUpdate(false),
+        },
+        {
+          label: "登录时自动启动",
+          checked: autoLaunch,
+          onSelect: () => void toggleLaunchAtLogin(!autoLaunch),
         },
         { type: "separator" },
         {
@@ -150,7 +191,18 @@ function AppShell() {
   cleanup(() => Tray.set(null));
 
   return (
-    <View style={{ flex: 1 }}>
+    <View
+      class="flex-1 overflow-hidden rounded-xl border border-border bg-background"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          if (screen() === "settings") {
+            screen.set("main");
+          } else {
+            hidePanel();
+          }
+        }
+      }}
+    >
       <If when={screen() === "main"}>
         <MainView />
       </If>
@@ -166,11 +218,22 @@ mount(() => (
     <Window
       id="main"
       title="Omnia"
+      kind="popup"
+      frame="none"
+      transparent={true}
       defaultSize={PANEL_SIZE}
       resizable={false}
+      movable={false}
+      minimizable={false}
       maximizable={false}
+      closable={false}
       closeOnPress={false}
+      closeOnEscape={false}
+      closeOnBlur={false}
       level="floating"
+      taskbar={false}
+      workspaces="all"
+      shadow={true}
     >
       {AppShell}
     </Window>

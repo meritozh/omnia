@@ -1,6 +1,7 @@
 import { Scroll, Text, View } from "nsh";
 import { Button, Input, Select, Switch, type SelectItem } from "nsh/base";
 import {
+  availableUpdate,
   clearHistory,
   config,
   copyText,
@@ -127,6 +128,18 @@ export function MainView() {
           <StatusBadge label={statusBadge().label} tone={statusBadge().tone} />
         </View>
         <View class="flex-row items-center gap-2">
+          <If when={availableUpdate()}>
+            <Button
+              testID="update-available-pill"
+              accessibilityLabel="查看可用更新"
+              onPress={() => screen.set("settings")}
+              class="h-6 rounded-full bg-info-soft px-2 hover:opacity-85"
+            >
+              <Text class="text-[10.5px] font-semibold text-info">
+                v{availableUpdate()?.version}
+              </Text>
+            </Button>
+          </If>
           <Switch
             checked={cfg().enabled}
             accessibilityLabel="启用全局快捷键监听"

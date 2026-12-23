@@ -17,7 +17,8 @@ Omnia 是一个基于 [nsh.dev](https://nsh.dev)（Rust 原生能力 + TSX 原�
   - `permissions.rs`：macOS 辅助功能与麦克风权限检测与一键引导
   - `service.rs`：统一运行时协调器与持久化配置（`~/.config/omnia/config.json`）
 - **`App.tsx` + `src/`**（TSX UI）：
-  - 菜单栏常驻图标与快速面板（`MainView` / `SettingsView`）
+  - 纯菜单栏托盘应用（`macos.activationPolicy: "accessory"`，不显示 Dock 图标；无边框浮层面板锚定在菜单栏图标下方，点击外部或按 `Esc` 自动收起，支持登录自启）
+  - 完整接入 `nsh/updater`（启动静默检查、菜单栏右键原生更新弹窗、设置页内联下载进度 / 取消 / 重启安装 / 退出时安装）
   - 无焦点、透明、全空间悬浮状态条（`HudOverlay`）
 
 ## 开发与运行

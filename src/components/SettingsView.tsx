@@ -1,16 +1,26 @@
 import { Scroll, Text, View } from "nsh";
-import { Button, Input, Select, Switch } from "nsh/base";
+import { Button, Input, Progress, Select, Switch } from "nsh/base";
 import {
   appVersionLabel,
+  availableUpdate,
+  cancelUpdateDownload,
   checkForUpdates,
   checkingUpdate,
   config,
+  downloadAndInstallUpdate,
+  downloadingUpdate,
+  launchAtLogin,
+  notice,
   openAccessibilitySettings,
   openMicrophoneSettings,
+  openUpdateDownloadUrl,
   refreshMagpie,
   screen,
   showNotice,
+  toggleLaunchAtLogin,
   updateConfig,
+  updateDownloadPct,
+  updateInstallQueued,
 } from "../store/omniaStore";
 
 function Section(props: { title: string; children: any }) {
@@ -24,6 +34,7 @@ function Section(props: { title: string; children: any }) {
 
 export function SettingsView() {
   const cfg = () => config();
+  const upd = () => availableUpdate();
 
   const holdOptions = [
     { value: "600", title: "0.6 秒" },
@@ -49,6 +60,13 @@ export function SettingsView() {
       </View>
 
       <Scroll class="flex-1" contentStyle={{ padding: 12, gap: 10 }}>
+        {/* Toast Notice */}
+        <If when={notice().length > 0}>
+          <View testID="settings-notice" class="rounded-(--radius-control) bg-info-soft px-3 py-1.5">
+            <Text class="text-[11.5px] font-medium text-info">{notice()}</Text>
+          </View>
+        </If>
+
         {/* Shortcut Settings */}
         <Section title="快捷键与触发判定">
           <View class="gap-1">
@@ -180,6 +198,23 @@ export function SettingsView() {
 
           <View class="flex-row items-center justify-between pt-1">
             <View class="flex-1 gap-0.5 pr-3">
+              <Text class="text-[12px] font-medium text-foreground">登录时自动启动</Text>
+              <Text class="text-[10.5px] text-muted-foreground">
+                系统登录后常驻菜单栏，不占用程序坞图标
+              </Text>
+            </View>
+            <Switch
+              testID="launch-at-login-switch"
+              checked={launchAtLogin()}
+              accessibilityLabel="登录时自动启动"
+              onChange={({ checked }) => void toggleLaunchAtLogin(checked)}
+              trackClass="h-5 w-9 rounded-full bg-input p-0.5 checked:bg-primary"
+              thumbClass="size-4 rounded-full bg-card"
+            />
+          </View>
+
+          <View class="flex-row items-center justify-between pt-1">
+            <View class="flex-1 gap-0.5 pr-3">
               <Text class="text-[12px] font-medium text-foreground">显示悬浮状态条（HUD）</Text>
               <Text class="text-[10.5px] text-muted-foreground">
                 在屏幕底部显示无焦点状态提示与录音波形
@@ -211,13 +246,22 @@ export function SettingsView() {
           </View>
         </Section>
 
-        {/* Software Updates (nsh-updater) */}
+        {/* Software Updates (nsh/updater) */}
         <Section title="软件更新">
           <View class="flex-row items-center justify-between gap-2">
             <View class="flex-1 gap-0.5">
-              <Text class="text-[12px] font-medium text-foreground">
-                Omnia {appVersionLabel()}
-              </Text>
+              <View class="flex-row items-center gap-1.5">
+                <Text class="text-[12px] font-medium text-foreground">
+                  Omnia {appVersionLabel()}
+                </Text>
+                <If when={upd()}>
+                  <View class="rounded-full bg-info-soft px-2 py-0.5">
+                    <Text class="text-[10px] font-semibold text-info">
+                      新版本 v{upd()?.version}
+                    </Text>
+                  </View>
+                </If>
+              </View>
               <Text class="text-[10.5px] text-muted-foreground">
                 通过 GitHub Releases (meritozh/omnia) 检查并安装更新
               </Text>
@@ -225,7 +269,7 @@ export function SettingsView() {
             <Button
               testID="check-updates"
               busy={checkingUpdate()}
-              disabled={checkingUpdate()}
+              disabled={checkingUpdate() || downloadingUpdate()}
               onPress={() => void checkForUpdates(false)}
               class="h-8 rounded-(--radius-control) border border-border bg-background px-3 hover:bg-secondary disabled:opacity-45"
             >
@@ -234,6 +278,89 @@ export function SettingsView() {
               </Text>
             </Button>
           </View>
+
+          <If when={upd()}>
+            <View class="gap-2 border-t border-border pt-2">
+              <If when={upd()?.notes}>
+                <Text class="line-clamp-4 text-[10.5px] text-muted-foreground">
+                  {upd()?.notes ?? ""}
+                </Text>
+              </If>
+
+              <If when={downloadingUpdate()}>
+                <View class="gap-1.5">
+                  <View class="flex-row items-center justify-between gap-2">
+                    <Text class="text-[11px] text-muted-foreground">
+                      正在下载更新… {updateDownloadPct()}%
+                    </Text>
+                    <Button
+                      testID="cancel-update"
+                      onPress={cancelUpdateDownload}
+                      class="h-6 rounded-(--radius-control) px-2 hover:bg-secondary"
+                    >
+                      <Text class="text-[10.5px] text-muted-foreground">取消</Text>
+                    </Button>
+                  </View>
+                  <Progress
+                    value={updateDownloadPct()}
+                    accessibilityLabel="更新下载进度"
+                    trackClass="h-1.5 overflow-hidden rounded-full bg-muted"
+                    indicatorClass="h-full rounded-full bg-primary"
+                  />
+                </View>
+              </If>
+
+              <If when={!downloadingUpdate() && updateInstallQueued()}>
+                <View class="gap-1.5">
+                  <Text class="text-[11px] text-success">
+                    更新已准备就绪，将在退出 Omnia 时自动安装
+                  </Text>
+                  <Button
+                    testID="update-restart"
+                    onPress={() => void downloadAndInstallUpdate(false)}
+                    class="h-8 items-center justify-center rounded-(--radius-control) bg-primary px-3 hover:opacity-90"
+                  >
+                    <Text class="text-[11.5px] font-semibold text-primary-foreground">
+                      立即更新并重启
+                    </Text>
+                  </Button>
+                </View>
+              </If>
+
+              <If when={!downloadingUpdate() && !updateInstallQueued() && upd()?.canInstall}>
+                <View class="flex-row items-center gap-1.5">
+                  <Button
+                    testID="update-restart"
+                    onPress={() => void downloadAndInstallUpdate(false)}
+                    class="h-8 flex-1 items-center justify-center rounded-(--radius-control) bg-primary px-3 hover:opacity-90"
+                  >
+                    <Text class="text-[11.5px] font-semibold text-primary-foreground">
+                      下载并重启更新
+                    </Text>
+                  </Button>
+                  <Button
+                    testID="update-on-quit"
+                    onPress={() => void downloadAndInstallUpdate(true)}
+                    class="h-8 items-center justify-center rounded-(--radius-control) border border-border bg-background px-2.5 hover:bg-secondary"
+                  >
+                    <Text class="text-[11px] font-medium text-foreground">退出时安装</Text>
+                  </Button>
+                </View>
+              </If>
+
+              <If when={!downloadingUpdate() && upd() && !upd()?.canInstall}>
+                <Button
+                  testID="open-update-url"
+                  onPress={() => void openUpdateDownloadUrl()}
+                  class="h-8 items-center justify-center rounded-(--radius-control) bg-primary px-3 hover:opacity-90"
+                >
+                  <Text class="text-[11.5px] font-semibold text-primary-foreground">
+                    前往发布页下载
+                  </Text>
+                </Button>
+              </If>
+            </View>
+          </If>
         </Section>
 
         {/* System Settings Shortcuts */}
