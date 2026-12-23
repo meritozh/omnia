@@ -1,48 +1,48 @@
 {
-  "name": "Omnia",
-  "id": "dev.omnia.app",
-  "version": "0.1.0",
-  "build": 1,
-  "nsh": ">=0.10, <0.11",
   "appearance": "system",
-  "theme": "src/ui/theme.json",
-  "macos": {
-    "activationPolicy": "accessory",
-    "infoPlist": {
-      "LSApplicationCategoryType": "public.app-category.productivity",
-      "NSHumanReadableCopyright": "Copyright © 2026 Omnia",
-      "NSMicrophoneUsageDescription": "Omnia uses the microphone to capture speech when you hold Right Option for voice dictation.",
-      "NSAccessibilityUsageDescription": "Omnia uses Accessibility to detect the Right Option shortcut and replace Pinyin or insert dictated text at the cursor."
-    }
-  },
   "application": {
     "quitMode": "explicit"
   },
-  "updater": {
-    "github": "meritozh/omnia"
-  },
-  "window": {
-    "title": "Omnia",
-    "defaultSize": {
-      "width": 400,
-      "height": 640
-    },
-    "frame": "none",
-    "transparent": true,
-    "shadow": true,
-    "resizable": false,
-    "movable": false,
-    "minimizable": false,
-    "maximizable": false,
-    "closable": false,
-    "closeOnPress": false,
-    "level": "floating",
-    "taskbar": false,
-    "workspaces": "all"
-  },
+  "build": 1,
   "dependencies": {
     "omnia-native": {
       "path": "ext/omnia-native"
     }
+  },
+  "id": "dev.omnia.app",
+  "macos": {
+    "activationPolicy": "accessory",
+    "infoPlist": {
+      "LSApplicationCategoryType": "public.app-category.productivity",
+      "NSAccessibilityUsageDescription": "Omnia uses Accessibility to detect the Right Option shortcut and replace Pinyin or insert dictated text at the cursor.",
+      "NSHumanReadableCopyright": "Copyright © 2026 Omnia",
+      "NSMicrophoneUsageDescription": "Omnia uses the microphone to capture speech when you hold Right Option for voice dictation."
+    }
+  },
+  "name": "Omnia",
+  "nsh": ">=0.10, <0.11",
+  "theme": "src/ui/theme.json",
+  "updater": {
+    "github": "meritozh/omnia"
+  },
+  "version": "0.1.1",
+  "window": {
+    "closable": false,
+    "closeOnPress": false,
+    "defaultSize": {
+      "height": 640,
+      "width": 400
+    },
+    "frame": "none",
+    "level": "floating",
+    "maximizable": false,
+    "minimizable": false,
+    "movable": false,
+    "resizable": false,
+    "shadow": true,
+    "taskbar": false,
+    "title": "Omnia",
+    "transparent": true,
+    "workspaces": "all"
   }
 }
