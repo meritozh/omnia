@@ -1,0 +1,7 @@
+# shipit project manifest for Omnia (macOS NSH app).
+#
+# Commands:
+#   shipit dev                                                     # signed hot-reload dev session
+#   shipit ship --platform macos --channel development --install   # build, sign & install locally
+#   shipit ship --platform macos --channel developer-id            # build, sign, DMG, notarize & staple
+#   shipit release patch                                           # bump nsh.json version+build, tag & push

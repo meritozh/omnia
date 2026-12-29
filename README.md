@@ -30,15 +30,15 @@ nsh check
 # 运行 Rust 单元测试 + nsh 无头 UI 测试
 nsh test
 
-# 本地热重载运行（或使用 apple-ship dev）
+# 本地热重载运行（或使用 shipit dev）
 nsh dev
-apple-ship dev
+shipit dev
 
 # 本地打包、签名与安装
-apple-ship deploy --platform macos
+shipit ship --platform macos --channel development --install
 
 # 发布带 nsh-updater (latest.json) 的 macOS 安装包
-apple-ship ship --platform macos --channel developer-id
+shipit ship --platform macos --channel developer-id
 ```
 
 ## 自动更新（`nsh-updater`）
@@ -46,7 +46,7 @@ apple-ship ship --platform macos --channel developer-id
 Omnia 已接入 NSH 内置的 `nsh-updater`（配置见 `nsh.json` 的 `"updater": { "github": "meritozh/omnia" }`）：
 - 启动后在打包版本中自动静默检查 GitHub Releases 更新；
 - 菜单栏右键菜单与设置页提供「检查更新…」入口，调用原生更新弹窗下载并重启安装；
-- 通过 `apple-ship` 发布时会自动打包平台归档并生成 `latest.json`（配置 `NSH_UPDATER_KEY` 时一并生成签名）。
+- 通过 `shipit` 发布时会自动打包平台归档并生成 `latest.json`（配置 `NSH_UPDATER_KEY` 时一并生成签名）。
 
 ## 权限说明
 
